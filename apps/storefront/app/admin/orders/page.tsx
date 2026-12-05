@@ -11,6 +11,7 @@ import { ReprintButton } from "@/components/admin/reprint-button"
 import { ManualPaymentReview } from "@/components/admin/manual-payment-review"
 import { CancellationReview } from "@/components/admin/cancellation-review"
 import { ArchiveAllCanceledButton, ArchiveButton } from "@/components/admin/archive-button"
+import { PirateShipPanel } from "@/components/admin/pirate-ship-panel"
 
 export const dynamic = "force-dynamic"
 
@@ -178,6 +179,8 @@ export default async function AdminOrdersPage({
           </Link>
         ))}
       </nav>
+
+      <PirateShipPanel canImport={canApprove} />
 
       {view === "canceled" && orders.length > 0 && (
         <div className="flex justify-end">
