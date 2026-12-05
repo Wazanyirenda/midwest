@@ -8,7 +8,7 @@ const LINKS = {
     { label: "All Peptides",         href: "/products" },
     { label: "Healing Peptides",     href: "/products?category=healing" },
     { label: "GH Peptides",          href: "/products?category=gh" },
-    { label: "GLP-1 Peptides",       href: "/products?category=glp1" },
+    { label: "GLP-3 Peptides",       href: "/products?category=glp1" },
   ],
   Research: [
     { label: "Research Library",     href: "/blog" },

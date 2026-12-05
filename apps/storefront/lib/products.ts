@@ -30,7 +30,7 @@ const PRODUCT_FIELDS =
 export const CATEGORY_TAGS: Record<string, string> = {
   healing: "Healing Peptides",
   gh: "Growth Hormone",
-  glp1: "GLP-1 Agonists",
+  glp1: "GLP-3 Agonists",
   recovery: "Tissue Recovery",
   nootropic: "Nootropics",
   "anti-aging": "Anti-aging",

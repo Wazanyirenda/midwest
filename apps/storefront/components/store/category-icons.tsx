@@ -3,7 +3,7 @@
  *
  * Six glyphs did not justify a second icon dependency alongside lucide, and
  * hand-drawing them means the motifs are actually about this catalogue — a
- * helix for growth hormone, a receptor for GLP-1 — instead of the nearest
+ * helix for growth hormone, a receptor for GLP-3 — instead of the nearest
  * generic match a library happened to have.
  *
  * All share a 24x24 box, 1.5 stroke, round caps and currentColor, so they sit
@@ -61,7 +61,7 @@ export function HelixIcon(p: IconProps) {
   )
 }
 
-/** GLP-1 — a ligand meeting its receptor. */
+/** GLP-3 — a ligand meeting its receptor. */
 export function ReceptorIcon(p: IconProps) {
   return (
     <Svg {...p}>

@@ -40,7 +40,7 @@ const CATEGORIES = [
   { label: "Healing Peptides", slug: "healing",     icon: HealingIcon,   blurb: "Tissue repair and wound-healing research" },
   { label: "Tissue Recovery",  slug: "recovery",    icon: RecoveryIcon,  blurb: "Muscle and connective tissue models" },
   { label: "Growth Hormone",   slug: "gh",          icon: HelixIcon,     blurb: "GH secretagogues and fragments" },
-  { label: "GLP-1 Agonists",   slug: "glp1",        icon: ReceptorIcon,  blurb: "Metabolic and receptor agonist studies" },
+  { label: "GLP-3 Agonists",   slug: "glp1",        icon: ReceptorIcon,  blurb: "Metabolic and receptor agonist studies" },
   { label: "Nootropics",       slug: "nootropic",   icon: NeuronIcon,    blurb: "Cognitive and neuroprotective research" },
   { label: "Anti-aging",       slug: "anti-aging",  icon: HourglassIcon, blurb: "Longevity and cellular energy compounds" },
 ]
