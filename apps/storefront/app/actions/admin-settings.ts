@@ -27,6 +27,11 @@ const NUMERIC_BOUNDS: Partial<Record<keyof SiteSettings, [number, number]>> = {
   printLabelCopies: [1, 5],
   btcQuoteMinutes: [15, 1440],
   unpaidOrderCancelHours: [12, 336],
+  // USPS's largest: 108 in length, 70 lb.
+  parcelLengthIn: [1, 108],
+  parcelWidthIn: [1, 108],
+  parcelHeightIn: [1, 108],
+  parcelWeightOz: [1, 1120],
 }
 
 // Longer-form copy needs more room than the 300-character default. Still
@@ -41,6 +46,15 @@ const STRING_MAX: Partial<Record<keyof SiteSettings, number>> = {
   orderAlertEmails: 1000,
   printAlertEmail: 1000,
   returnAddress: 400,
+  // Shippo's own address field limits.
+  shipFromName: 100,
+  shipFromCompany: 100,
+  shipFromStreet1: 100,
+  shipFromStreet2: 100,
+  shipFromCity: 60,
+  shipFromState: 30,
+  shipFromZip: 20,
+  shipFromPhone: 30,
 }
 
 // Settings that hold a comma-separated list of email addresses (or nothing).
@@ -54,6 +68,7 @@ const ENUM_VALUES: Partial<Record<keyof SiteSettings, readonly string[]>> = {
   marketingTransport: ["same", "resend"],
   paymentNetworkUsdt: STABLECOIN_NETWORKS.map((n) => n.value),
   paymentNetworkUsdc: STABLECOIN_NETWORKS.map((n) => n.value),
+  shippoLabelFormat: ["PDF_4x6", "PDF"],
 }
 
 // Where customers send money, and who is told when it changes. Addresses are

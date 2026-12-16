@@ -69,6 +69,23 @@ export type SiteSettings = {
   emailOrderReceivedSubject: string
   emailOrderReceivedHeading: string
   emailOrderReceivedBody: string
+  /** Buy postage labels through Shippo from the Orders page. */
+  shippoLabelsEnabled: boolean
+  shippoLabelFormat: "PDF_4x6" | "PDF"
+  /** The sender Shippo prints on postage labels. */
+  shipFromName: string
+  shipFromCompany: string
+  shipFromStreet1: string
+  shipFromStreet2: string
+  shipFromCity: string
+  shipFromState: string
+  shipFromZip: string
+  shipFromPhone: string
+  /** Starting box for each label; staff confirm it per order. */
+  parcelLengthIn: number
+  parcelWidthIn: number
+  parcelHeightIn: number
+  parcelWeightOz: number
 }
 
 const DEFAULT_DISCLAIMER = `All products sold by Midwestern Peptides are intended strictly for laboratory research use. They are not designed or approved for human or animal consumption, and must not be used for any diagnostic, therapeutic, or medical application.
@@ -162,6 +179,22 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   emailOrderReceivedSubject: "Order {{order_number}} received - payment instructions",
   emailOrderReceivedHeading: "Thanks - here's how to pay",
   emailOrderReceivedBody: "We have received order {{order_number}}. To complete it, send the exact amount below to our wallet.\n\nOnce you have paid, open your order and paste your transaction ID so we can match the payment to your order. We check payments by hand and will email you as soon as yours is approved.\n\nUnpaid orders are canceled automatically after {{cancel_hours}} hours.",
+  // Mirror the seeded rows in 20261215000040_shippo_labels.sql. Off with no
+  // sender, so no label can be bought until the owner has set both.
+  shippoLabelsEnabled: false,
+  shippoLabelFormat: "PDF_4x6",
+  shipFromName: "",
+  shipFromCompany: "",
+  shipFromStreet1: "",
+  shipFromStreet2: "",
+  shipFromCity: "",
+  shipFromState: "",
+  shipFromZip: "",
+  shipFromPhone: "",
+  parcelLengthIn: 6,
+  parcelWidthIn: 4,
+  parcelHeightIn: 2,
+  parcelWeightOz: 4,
 }
 
 /** DB key ↔ camelCase field. The DB key is the stable name. */
@@ -218,6 +251,20 @@ export const SETTING_KEYS: Record<keyof SiteSettings, string> = {
   emailOrderReceivedSubject: "email_order_received_subject",
   emailOrderReceivedHeading: "email_order_received_heading",
   emailOrderReceivedBody: "email_order_received_body",
+  shippoLabelsEnabled: "shippo_labels_enabled",
+  shippoLabelFormat: "shippo_label_format",
+  shipFromName: "ship_from_name",
+  shipFromCompany: "ship_from_company",
+  shipFromStreet1: "ship_from_street1",
+  shipFromStreet2: "ship_from_street2",
+  shipFromCity: "ship_from_city",
+  shipFromState: "ship_from_state",
+  shipFromZip: "ship_from_zip",
+  shipFromPhone: "ship_from_phone",
+  parcelLengthIn: "parcel_length_in",
+  parcelWidthIn: "parcel_width_in",
+  parcelHeightIn: "parcel_height_in",
+  parcelWeightOz: "parcel_weight_oz",
 }
 
 /**

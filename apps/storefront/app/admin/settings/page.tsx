@@ -9,6 +9,7 @@ import { SettingSelect } from "@/components/admin/setting-select"
 import { PaymentBadges } from "@/components/store/payment-badges"
 import { paymentOptions } from "@/lib/manual-payments"
 import { STABLECOIN_NETWORKS, isNetwork, isValidAddress, networkLabel } from "@/lib/crypto-assets"
+import { shippoConfigured } from "@/lib/shippo"
 
 export const dynamic = "force-dynamic"
 
@@ -331,6 +332,76 @@ export default async function AdminSettingsPage() {
           initial={settings.printAlertEmail}
           placeholder="support@midwesternpeptides.com, you@gmail.com"
           maxLength={1000}
+        />
+      </Section>
+
+      <Section
+        title="Postage labels (Shippo)"
+        description={
+          shippoConfigured()
+            ? "Buy USPS and UPS labels from the Orders page instead of exporting to Pirate Ship. Buying a label saves its tracking number, marks the order shipped and emails the customer, and Shippo tells us when it is delivered. The Pirate Ship export still works alongside it."
+            : "Shippo isn't connected yet: SHIPPO_API_KEY has to be added to the site's environment first. Until then nothing here takes effect."
+        }
+      >
+        <SettingToggle
+          field="shippoLabelsEnabled"
+          label="Buy postage labels with Shippo"
+          description="Adds a Buy label button to paid orders. Staff can compare rates; only admins can buy or void a label, since buying spends money on your Shippo account."
+          warning="Fill in the ship-from address below first. With a shippo_test_ key, labels are free samples marked DO NOT MAIL. With a live key, every label bought is charged."
+          initial={settings.shippoLabelsEnabled}
+        />
+        <SettingSelect
+          field="shippoLabelFormat"
+          label="Label file"
+          description="4×6 for a thermal label printer like the Zebra; letter-size PDF for a regular printer."
+          initial={settings.shippoLabelFormat}
+          options={[
+            { value: "PDF_4x6", label: "4×6 PDF (label printer)" },
+            { value: "PDF", label: "Letter PDF (office printer)" },
+          ]}
+        />
+        <SettingField
+          field="shipFromName"
+          label="Ship-from name"
+          description="The sender printed on every postage label, and where returns and undeliverable packages go."
+          initial={settings.shipFromName}
+          placeholder="Shipping Department"
+          maxLength={100}
+        />
+        <SettingField field="shipFromCompany" label="Company" initial={settings.shipFromCompany} placeholder="Midwestern Peptides" maxLength={100} />
+        <SettingField field="shipFromStreet1" label="Street" initial={settings.shipFromStreet1} placeholder="123 Example St" maxLength={100} />
+        <SettingField field="shipFromStreet2" label="Suite / unit" initial={settings.shipFromStreet2} maxLength={100} />
+        <SettingField field="shipFromCity" label="City" initial={settings.shipFromCity} placeholder="Fargo" maxLength={60} />
+        <SettingField field="shipFromState" label="State" initial={settings.shipFromState} placeholder="ND" maxLength={30} />
+        <SettingField field="shipFromZip" label="ZIP" initial={settings.shipFromZip} placeholder="58102" maxLength={20} />
+        <SettingField
+          field="shipFromPhone"
+          label="Phone"
+          description="UPS requires a sender phone number; USPS doesn't."
+          initial={settings.shipFromPhone}
+          maxLength={30}
+        />
+        <SettingField
+          field="parcelLengthIn"
+          label="Usual box length"
+          description="The box and weight each label starts with. Staff can change them per order before getting rates."
+          initial={settings.parcelLengthIn}
+          type="number"
+          min={1}
+          max={108}
+          suffix="in"
+        />
+        <SettingField field="parcelWidthIn" label="Usual box width" initial={settings.parcelWidthIn} type="number" min={1} max={108} suffix="in" />
+        <SettingField field="parcelHeightIn" label="Usual box height" initial={settings.parcelHeightIn} type="number" min={1} max={108} suffix="in" />
+        <SettingField
+          field="parcelWeightOz"
+          label="Usual packed weight"
+          description="Including the box and packing."
+          initial={settings.parcelWeightOz}
+          type="number"
+          min={1}
+          max={1120}
+          suffix="oz"
         />
       </Section>
 
