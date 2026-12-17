@@ -9,7 +9,7 @@ import { SettingSelect } from "@/components/admin/setting-select"
 import { PaymentBadges } from "@/components/store/payment-badges"
 import { paymentOptions } from "@/lib/manual-payments"
 import { STABLECOIN_NETWORKS, isNetwork, isValidAddress, networkLabel } from "@/lib/crypto-assets"
-import { shippoConfigured } from "@/lib/shippo"
+import { easypostConfigured } from "@/lib/easypost"
 
 export const dynamic = "force-dynamic"
 
@@ -336,29 +336,25 @@ export default async function AdminSettingsPage() {
       </Section>
 
       <Section
-        title="Postage labels (Shippo)"
+        title="Postage labels (EasyPost)"
         description={
-          shippoConfigured()
-            ? "Buy USPS and UPS labels from the Orders page instead of exporting to Pirate Ship. Buying a label saves its tracking number, marks the order shipped and emails the customer, and Shippo tells us when it is delivered. The Pirate Ship export still works alongside it."
-            : "Shippo isn't connected yet: SHIPPO_API_KEY has to be added to the site's environment first. Until then nothing here takes effect."
+          easypostConfigured()
+            ? "Buy USPS and UPS labels from the Orders page instead of exporting to Pirate Ship. Buying a label saves its tracking number, marks the order shipped and emails the customer, and EasyPost tells us when it is delivered. Labels are 4×6. The Pirate Ship export still works alongside it."
+            : "EasyPost isn't connected yet: EASYPOST_API_KEY has to be added to the site's environment first. Until then nothing here takes effect."
         }
       >
         <SettingToggle
-          field="shippoLabelsEnabled"
-          label="Buy postage labels with Shippo"
-          description="Adds a Buy label button to paid orders. Staff can compare rates; only admins can buy or void a label, since buying spends money on your Shippo account."
-          warning="Fill in the ship-from address below first. With a shippo_test_ key, labels are free samples marked DO NOT MAIL. With a live key, every label bought is charged."
-          initial={settings.shippoLabelsEnabled}
+          field="postageLabelsEnabled"
+          label="Buy postage labels with EasyPost"
+          description="Adds a Buy postage label button to paid orders. Staff can compare rates; only admins can buy or void a label, since buying spends money on your EasyPost account."
+          warning="Fill in the ship-from address below first. With an EasyPost test key, labels are free samples that can't be mailed. With a production key, every label bought is charged."
+          initial={settings.postageLabelsEnabled}
         />
-        <SettingSelect
-          field="shippoLabelFormat"
-          label="Label file"
-          description="4×6 for a thermal label printer like the Zebra; letter-size PDF for a regular printer."
-          initial={settings.shippoLabelFormat}
-          options={[
-            { value: "PDF_4x6", label: "4×6 PDF (label printer)" },
-            { value: "PDF", label: "Letter PDF (office printer)" },
-          ]}
+        <SettingToggle
+          field="autoPrintPostageLabels"
+          label="Print each postage label on the Zebra"
+          description="Sends the label to the label printer as soon as it is bought, the same way packing labels print: 4×6 at the Zebra's 300 dpi. It can be printed again from the order with Print on Zebra."
+          initial={settings.autoPrintPostageLabels}
         />
         <SettingField
           field="shipFromName"
@@ -377,7 +373,7 @@ export default async function AdminSettingsPage() {
         <SettingField
           field="shipFromPhone"
           label="Phone"
-          description="UPS requires a sender phone number; USPS doesn't."
+          description="Required. Printed with the sender address, and UPS and FedEx won't issue a label without it."
           initial={settings.shipFromPhone}
           maxLength={30}
         />

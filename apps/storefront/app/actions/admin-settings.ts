@@ -46,7 +46,7 @@ const STRING_MAX: Partial<Record<keyof SiteSettings, number>> = {
   orderAlertEmails: 1000,
   printAlertEmail: 1000,
   returnAddress: 400,
-  // Shippo's own address field limits.
+  // Carrier address field limits.
   shipFromName: 100,
   shipFromCompany: 100,
   shipFromStreet1: 100,
@@ -68,7 +68,6 @@ const ENUM_VALUES: Partial<Record<keyof SiteSettings, readonly string[]>> = {
   marketingTransport: ["same", "resend"],
   paymentNetworkUsdt: STABLECOIN_NETWORKS.map((n) => n.value),
   paymentNetworkUsdc: STABLECOIN_NETWORKS.map((n) => n.value),
-  shippoLabelFormat: ["PDF_4x6", "PDF"],
 }
 
 // Where customers send money, and who is told when it changes. Addresses are

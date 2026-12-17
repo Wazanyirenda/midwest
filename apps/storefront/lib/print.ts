@@ -5,6 +5,8 @@ import { sendZplToPrinter, zebraCloudConfigured } from "@/lib/zebra-cloud"
 import { sendPrintAlertEmail } from "@/lib/email"
 import { code128B } from "@/lib/code128"
 import { LABEL_LOGO_GFA, LABEL_LOGO_HEIGHT_DOTS } from "@/lib/label-logo-zpl"
+import { easypostConfigured, labelImageUrl } from "@/lib/easypost"
+import { postageImageToZpl } from "@/lib/postage-zpl"
 import {
   buildReceiptPdf,
   returnAddressLines,
@@ -20,6 +22,9 @@ import {
  *   order_receipt  The A4 receipt for the office printer. Stored without a
  *                  payload and drawn when the print station claims it, so a
  *                  PDF of the customer's address never sits in the database.
+ *   postage_label  The carrier's postage label bought through EasyPost, for
+ *                  the Zebra. Also stored without a payload: drawn from
+ *                  EasyPost's 300 dpi image when it is sent, for the same reason.
  *
  * Nothing here talks to a printer's LAN address — see the print_jobs migration
  * for why the queue exists and how it drains.
@@ -47,7 +52,7 @@ const MAX_COPIES = 5
 
 // Jobs each printer handles. Labels and test prints are ZPL for the Zebra;
 // receipts are PDFs for the office printer.
-export const LABEL_KINDS = ["order_label", "test"] as const
+export const LABEL_KINDS = ["order_label", "test", "postage_label"] as const
 export const RECEIPT_KINDS = ["order_receipt"] as const
 
 // The agent polls every few seconds while it can reach a printer, so a
@@ -205,6 +210,116 @@ export async function renderReceiptPayload(orderId: string): Promise<string> {
 
   const pdf = await buildReceiptPdf(toReceiptOrder(data as unknown as OrderPrintRow))
   return pdf.toString("base64")
+}
+
+// EasyPost's label images are a few tens of KB.
+const POSTAGE_FETCH_TIMEOUT_MS = 20_000
+const MAX_POSTAGE_IMAGE_BYTES = 5 * 1024 * 1024
+
+/**
+ * The postage label for an order, as ZPL for the Zebra. Fetched from EasyPost
+ * each time, so the label is never stored here.
+ *
+ * Refuses an order whose label has been voided or replaced: a printed label
+ * for a refunded transaction would post a parcel on postage that was paid back.
+ */
+export async function renderPostagePayload(orderId: string): Promise<string> {
+  const { data, error } = await supabase
+    .from("orders")
+    .select("status,easypost_shipment_id,easypost_label_id")
+    .eq("id", orderId)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data) throw new Error("order not found")
+  const shipmentId = data.easypost_shipment_id as string | null
+  if (!shipmentId || !data.easypost_label_id || data.status !== "shipped") {
+    throw new Error("order has no active postage label")
+  }
+
+  const url = await labelImageUrl(shipmentId)
+  if (!url) throw new Error("EasyPost returned no label link")
+
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(POSTAGE_FETCH_TIMEOUT_MS),
+  })
+  // The link may redirect to a file store; it must still end up on https.
+  if (!response.url.startsWith("https://")) throw new Error("label link left https")
+  if (!response.ok) throw new Error(`label download failed (${response.status})`)
+  const declared = Number(response.headers.get("content-length") ?? 0)
+  if (declared > MAX_POSTAGE_IMAGE_BYTES) throw new Error("label file too large")
+  const image = new Uint8Array(await response.arrayBuffer())
+  if (image.byteLength > MAX_POSTAGE_IMAGE_BYTES) throw new Error("label file too large")
+
+  return postageImageToZpl(image)
+}
+
+/**
+ * Queues the postage label for the Zebra. `auto` is the call made right after
+ * a label is bought, which honours the auto-print setting; the print button
+ * passes false, because pressing it is the instruction.
+ *
+ * Never throws: a label that failed to queue must not undo a purchase that has
+ * already been paid for. The reason is logged and returned for the button.
+ */
+export async function queuePostageLabel(
+  orderId: string,
+  { auto }: { auto: boolean }
+): Promise<{ error?: string; skipped?: boolean }> {
+  try {
+    const settings = await getSiteSettings()
+    if (auto && !settings.autoPrintPostageLabels) return { skipped: true }
+    if (!easypostConfigured()) return { error: "EasyPost is not configured." }
+
+    const { data: job, error: insertError } = await supabase
+      .from("print_jobs")
+      .insert({ order_id: orderId, kind: "postage_label", payload: "" })
+      .select("id")
+      .single()
+    if (insertError) throw new Error(insertError.message)
+
+    if (zebraCloudConfigured() && settings.labelPrinterSerial) {
+      let zpl: string
+      try {
+        zpl = await renderPostagePayload(orderId)
+      } catch (e) {
+        // Left queued for the retry sweep, with the reason showing in admin.
+        console.error(`[print] postage ${job.id} could not be drawn:`, e)
+        await supabase
+          .from("print_jobs")
+          .update({ attempts: 1, last_error: "postage label could not be drawn" })
+          .eq("id", job.id)
+          .eq("status", "queued")
+        return {}
+      }
+      await dispatch(job.id, zpl, settings)
+    } else {
+      const { data: order } = await supabase
+        .from("orders")
+        .select("order_code")
+        .eq("id", orderId)
+        .maybeSingle()
+      if (order) await alertIfStationOffline({ label: true, receipt: false }, order.order_code as string)
+    }
+    return {}
+  } catch (e) {
+    console.error("[print] queuePostageLabel failed:", e)
+    return { error: "Could not send the postage label to the printer." }
+  }
+}
+
+/**
+ * Takes a voided label's print jobs out of the queue, so a refunded label can
+ * never come out of the printer after the fact.
+ */
+export async function cancelPostagePrints(orderId: string): Promise<void> {
+  const { error } = await supabase
+    .from("print_jobs")
+    .update({ status: "failed", last_error: "postage label voided" })
+    .eq("order_id", orderId)
+    .eq("kind", "postage_label")
+    .in("status", ["queued", "claimed"])
+  if (error) console.error("[print] could not cancel voided postage prints:", error.message)
 }
 
 /**
@@ -374,7 +489,7 @@ export async function retryPendingPrintJobs(limit = 20): Promise<number> {
 
   const { data } = await supabase
     .from("print_jobs")
-    .select("id,payload,attempts")
+    .select("id,kind,order_id,payload,attempts")
     .eq("status", "queued")
     .in("kind", [...LABEL_KINDS])
     .gt("attempts", 0)
@@ -383,7 +498,22 @@ export async function retryPendingPrintJobs(limit = 20): Promise<number> {
 
   let delivered = 0
   for (const job of data ?? []) {
-    const result = await sendZplToPrinter(settings.labelPrinterSerial, job.payload)
+    let zpl = job.payload as string
+    if (job.kind === "postage_label") {
+      try {
+        if (!job.order_id) throw new Error("postage job has no order")
+        zpl = await renderPostagePayload(job.order_id as string)
+      } catch (e) {
+        console.error(`[print] postage ${job.id} could not be drawn:`, e)
+        await supabase
+          .from("print_jobs")
+          .update({ attempts: job.attempts + 1, last_error: "postage label could not be drawn" })
+          .eq("id", job.id)
+          .eq("status", "queued")
+        continue
+      }
+    }
+    const result = await sendZplToPrinter(settings.labelPrinterSerial, zpl)
 
     if (result.ok) {
       await supabase

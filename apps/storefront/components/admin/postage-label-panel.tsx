@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Ban, Printer, Truck } from "lucide-react"
+import { ReprintButton } from "@/components/admin/reprint-button"
 import {
-  buyShippoLabel,
-  quoteShippoLabel,
-  shippoLabelLink,
-  voidShippoLabel,
-} from "@/app/actions/admin-shippo"
-import type { LabelRate, Parcel } from "@/lib/shippo"
+  buyPostageLabel,
+  quotePostageLabel,
+  postageLabelLink,
+  voidPostageLabel,
+} from "@/app/actions/admin-postage"
+import type { LabelRate, Parcel } from "@/lib/easypost"
 import { formatPrice } from "@/lib/utils"
 
 const inputCls =
@@ -28,7 +29,7 @@ function Notes({ error, notes }: { error?: string | null; notes?: string[] }) {
 }
 
 /** Buy a postage label for a paid order: box, rates, buy. */
-export function ShippoBuyLabel({
+export function PostageBuyLabel({
   orderId,
   defaults,
   canBuy,
@@ -58,7 +59,7 @@ export function ShippoBuyLabel({
     setError(null)
     setNotes([])
     startQuote(async () => {
-      const r = await quoteShippoLabel(orderId, box)
+      const r = await quotePostageLabel(orderId, box)
       setRates(r.rates ?? null)
       setChosen(r.rates?.[0]?.id ?? null)
       setError(r.error ?? null)
@@ -75,11 +76,15 @@ export function ShippoBuyLabel({
     setError(null)
     setNotes([])
     startBuy(async () => {
-      const r = await buyShippoLabel(orderId, rate.id)
+      const r = await buyPostageLabel(orderId, rate.id)
       if (r.error) {
         setError(r.error)
         setNotes(r.notes ?? [])
         return
+      }
+      // This panel goes away on refresh, so a print problem is shown here.
+      if (r.printError) {
+        window.alert(`Label bought (tracking ${r.trackingNumber}), but it didn't reach the printer: ${r.printError} Use "Print on Zebra" on the order to try again.`)
       }
       router.refresh()
     })
@@ -92,7 +97,7 @@ export function ShippoBuyLabel({
         className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-700"
       >
         <Truck size={13} strokeWidth={2} />
-        Buy label (Shippo)
+        Buy postage label
       </button>
     )
   }
@@ -170,16 +175,19 @@ export function ShippoBuyLabel({
 }
 
 /** The bought label: print it, or void it while it's unused. */
-export function ShippoLabelActions({
+export function PostageLabelActions({
   orderId,
   service,
   costCents,
   canVoid,
+  canPrint,
 }: {
   orderId: string
   service: string | null
   costCents: number | null
   canVoid: boolean
+  /** The label is still live, so it may go to the Zebra. */
+  canPrint: boolean
 }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
@@ -192,7 +200,7 @@ export function ShippoLabelActions({
     // Opened before the request, so the browser doesn't treat it as a popup.
     const tab = window.open("", "_blank")
     startOpen(async () => {
-      const r = await shippoLabelLink(orderId)
+      const r = await postageLabelLink(orderId)
       if (!r.url) {
         tab?.close()
         setError(r.error ?? "Could not open the label.")
@@ -213,12 +221,12 @@ export function ShippoLabelActions({
     }
     setError(null)
     startVoid(async () => {
-      const r = await voidShippoLabel(orderId)
+      const r = await voidPostageLabel(orderId)
       if (r.error) {
         setError(r.error)
         return
       }
-      setNote(r.pending ? "Voided. Shippo refunds it once the carrier confirms (up to 14 days)." : "Voided and refunded.")
+      setNote(r.pending ? "Voided. EasyPost refunds it once the carrier confirms (USPS takes 15 days or more)." : "Voided and refunded.")
       router.refresh()
     })
   }
@@ -240,6 +248,7 @@ export function ShippoLabelActions({
           <Printer size={12} strokeWidth={2} />
           {opening ? "Opening…" : "Postage label"}
         </button>
+        {canPrint && <ReprintButton orderId={orderId} kind="postage" />}
         {canVoid && (
           <button
             onClick={onVoid}

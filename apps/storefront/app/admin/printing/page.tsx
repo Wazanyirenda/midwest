@@ -35,7 +35,14 @@ function when(iso: string | null): string {
 const KIND_LABELS: Record<string, string> = {
   order_label: "Label",
   order_receipt: "Receipt",
+  postage_label: "Postage",
   test: "Test",
+}
+
+const REPRINT_KIND: Record<string, "label" | "receipt" | "postage"> = {
+  order_label: "label",
+  order_receipt: "receipt",
+  postage_label: "postage",
 }
 
 function Row({ job }: { job: PrintJobRow }) {
@@ -63,7 +70,7 @@ function Row({ job }: { job: PrintJobRow }) {
       </td>
       <td className="px-4 py-2.5 text-right">
         {job.order_id && (
-          <ReprintButton orderId={job.order_id} kind={job.kind === "order_receipt" ? "receipt" : "label"} />
+          <ReprintButton orderId={job.order_id} kind={REPRINT_KIND[job.kind] ?? "label"} />
         )}
       </td>
     </tr>

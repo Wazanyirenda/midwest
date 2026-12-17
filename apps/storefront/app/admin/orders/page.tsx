@@ -12,9 +12,9 @@ import { ManualPaymentReview } from "@/components/admin/manual-payment-review"
 import { CancellationReview } from "@/components/admin/cancellation-review"
 import { ArchiveAllCanceledButton, ArchiveButton } from "@/components/admin/archive-button"
 import { PirateShipPanel } from "@/components/admin/pirate-ship-panel"
-import { ShippoBuyLabel, ShippoLabelActions } from "@/components/admin/shippo-label-panel"
+import { PostageBuyLabel, PostageLabelActions } from "@/components/admin/postage-label-panel"
 import { getSiteSettings } from "@/lib/settings"
-import { shippoConfigured } from "@/lib/shippo"
+import { easypostConfigured } from "@/lib/easypost"
 
 export const dynamic = "force-dynamic"
 
@@ -39,7 +39,7 @@ type OrderRow = {
   payment_submitted_at: string | null
   approved_at: string | null
   archived_at: string | null
-  shippo_transaction_id: string | null
+  easypost_label_id: string | null
   label_service: string | null
   label_cost_cents: number | null
   items: Array<{
@@ -81,7 +81,7 @@ export default async function AdminOrdersPage({
         "tracking_number,tracking_carrier,cancellation_requested_at,cancel_reason,created_at," +
         "payment_provider,payment_asset,payment_network,payment_address,payment_amount_crypto," +
         "payment_txid,payment_submitted_at,approved_at,archived_at," +
-        "shippo_transaction_id,label_service,label_cost_cents," +
+        "easypost_label_id,label_service,label_cost_cents," +
         "items:order_items(id,product_title,variant_title,quantity,unit_price_cents)"
     )
     .order("created_at", { ascending: false })
@@ -127,7 +127,7 @@ export default async function AdminOrdersPage({
 
   // Shown only once the owner has turned it on and the key is deployed; the
   // actions re-check both, plus the ship-from address, before anything is bought.
-  const shippoOn = settings.shippoLabelsEnabled && shippoConfigured()
+  const postageOn = settings.postageLabelsEnabled && easypostConfigured()
   const parcelDefaults = {
     lengthIn: settings.parcelLengthIn,
     widthIn: settings.parcelWidthIn,
@@ -337,24 +337,25 @@ export default async function AdminOrdersPage({
               </div>
             )}
 
-            {shippoOn && order.shippo_transaction_id && (
+            {postageOn && order.easypost_label_id && (
               <div className="mt-4 border-t border-sand-100 pt-3">
-                <ShippoLabelActions
+                <PostageLabelActions
                   orderId={order.id}
                   service={order.label_service}
                   costCents={order.label_cost_cents}
                   canVoid={canApprove && order.status === "shipped"}
+                  canPrint={order.status === "shipped"}
                 />
               </div>
             )}
-            {shippoOn &&
+            {postageOn &&
               order.status === "paid" &&
               !order.tracking_number &&
-              !order.shippo_transaction_id &&
+              !order.easypost_label_id &&
               !cancelOpen &&
               !order.archived_at && (
                 <div className="mt-4 border-t border-sand-100 pt-3">
-                  <ShippoBuyLabel orderId={order.id} defaults={parcelDefaults} canBuy={canApprove} />
+                  <PostageBuyLabel orderId={order.id} defaults={parcelDefaults} canBuy={canApprove} />
                 </div>
               )}
 

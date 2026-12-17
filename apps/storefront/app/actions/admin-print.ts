@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { requireStaff } from "@/lib/admin"
-import { queueOrderPrint } from "@/lib/print"
+import { queueOrderPrint, queuePostageLabel } from "@/lib/print"
 
 type Result = { error?: string }
+
+/** label: the shop's packing label. postage: the EasyPost postage label. */
+export type PrintKind = "label" | "receipt" | "postage"
 
 /**
  * Queues a shipping label or a receipt by hand — a jam, a mis-scan, or an
@@ -16,17 +19,20 @@ type Result = { error?: string }
  * Forced, so it ignores the auto-print settings: pressing the button is the
  * instruction.
  */
-export async function reprintOrder(orderId: string, kind: "label" | "receipt"): Promise<Result> {
+export async function reprintOrder(orderId: string, kind: PrintKind): Promise<Result> {
   await requireStaff()
 
   if (!z.string().uuid().safeParse(orderId).success) {
     return { error: "Invalid order." }
   }
-  if (kind !== "label" && kind !== "receipt") {
+  if (kind !== "label" && kind !== "receipt" && kind !== "postage") {
     return { error: "Invalid print type." }
   }
 
-  const result = await queueOrderPrint(orderId, kind)
+  // A postage label is checked again when it is drawn: one voided since the
+  // page loaded is refused there rather than printed.
+  const result =
+    kind === "postage" ? await queuePostageLabel(orderId, { auto: false }) : await queueOrderPrint(orderId, kind)
   if (result.error) return result
 
   revalidatePath("/admin/orders")
