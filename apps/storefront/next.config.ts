@@ -11,6 +11,9 @@ function hostOf(url: string | undefined): string | null {
 const supabaseHost = hostOf(process.env.NEXT_PUBLIC_SUPABASE_URL)
 
 const nextConfig: NextConfig = {
+  // A native module (draws postage labels for the Zebra), so Node loads it
+  // as-is rather than the bundler.
+  serverExternalPackages: ["@napi-rs/canvas"],
   experimental: {
     serverActions: {
       // Avatar uploads post the image through a server action (default is 1 MB).

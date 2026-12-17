@@ -112,6 +112,18 @@ Give the printer a DHCP reservation on the router so its address does not move.
 
 ---
 
+## Postage labels (EasyPost)
+
+When a postage label is bought from the Orders page, it is queued as a
+`postage_label` job and comes out of the Zebra the same way as a packing label,
+through Zebra's cloud or this agent. Nothing changes on the agent: the site
+fetches the carrier's 4×6 label image from EasyPost (drawn at 300 dpi, the
+Zebra's own resolution) and hands over plain ZPL. It is never stored — it is drawn each time it is sent.
+
+Switch it off with **/admin/settings → Postage labels (EasyPost) → Print each
+postage label on the Zebra**. **Print on Zebra** on an order prints it again.
+A voided label is taken out of the queue and is refused if reprinted.
+
 ## Testing without an order
 
 From the Orders page in admin, **Print label** on any order queues it

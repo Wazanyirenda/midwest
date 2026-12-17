@@ -69,10 +69,11 @@ export type SiteSettings = {
   emailOrderReceivedSubject: string
   emailOrderReceivedHeading: string
   emailOrderReceivedBody: string
-  /** Buy postage labels through Shippo from the Orders page. */
-  shippoLabelsEnabled: boolean
-  shippoLabelFormat: "PDF_4x6" | "PDF"
-  /** The sender Shippo prints on postage labels. */
+  /** Buy postage labels through EasyPost from the Orders page. */
+  postageLabelsEnabled: boolean
+  /** Send each postage label to the Zebra as soon as it is bought. */
+  autoPrintPostageLabels: boolean
+  /** The sender printed on postage labels. */
   shipFromName: string
   shipFromCompany: string
   shipFromStreet1: string
@@ -179,10 +180,12 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   emailOrderReceivedSubject: "Order {{order_number}} received - payment instructions",
   emailOrderReceivedHeading: "Thanks - here's how to pay",
   emailOrderReceivedBody: "We have received order {{order_number}}. To complete it, send the exact amount below to our wallet.\n\nOnce you have paid, open your order and paste your transaction ID so we can match the payment to your order. We check payments by hand and will email you as soon as yours is approved.\n\nUnpaid orders are canceled automatically after {{cancel_hours}} hours.",
-  // Mirror the seeded rows in 20261215000040_shippo_labels.sql. Off with no
+  // Mirror the seeded rows in 20261215000040_shippo_labels.sql and 20261218000041_easypost_labels.sql. Off with no
   // sender, so no label can be bought until the owner has set both.
-  shippoLabelsEnabled: false,
-  shippoLabelFormat: "PDF_4x6",
+  postageLabelsEnabled: false,
+  // Mirrors 20261218000041_easypost_labels.sql. On: it only acts once labels
+  // are being bought and a printer is set up, and the owner asked for it.
+  autoPrintPostageLabels: true,
   shipFromName: "",
   shipFromCompany: "",
   shipFromStreet1: "",
@@ -251,8 +254,8 @@ export const SETTING_KEYS: Record<keyof SiteSettings, string> = {
   emailOrderReceivedSubject: "email_order_received_subject",
   emailOrderReceivedHeading: "email_order_received_heading",
   emailOrderReceivedBody: "email_order_received_body",
-  shippoLabelsEnabled: "shippo_labels_enabled",
-  shippoLabelFormat: "shippo_label_format",
+  postageLabelsEnabled: "postage_labels_enabled",
+  autoPrintPostageLabels: "auto_print_postage_labels",
   shipFromName: "ship_from_name",
   shipFromCompany: "ship_from_company",
   shipFromStreet1: "ship_from_street1",

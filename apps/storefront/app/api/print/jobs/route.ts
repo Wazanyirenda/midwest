@@ -4,7 +4,13 @@ import { z } from "zod"
 import { supabaseAdmin as supabase } from "@/lib/supabase/admin"
 import { getSiteSettings } from "@/lib/settings"
 import { rateLimit } from "@/lib/rate-limit"
-import { LABEL_KINDS, RECEIPT_KINDS, recordAgentSeen, renderReceiptPayload } from "@/lib/print"
+import {
+  LABEL_KINDS,
+  RECEIPT_KINDS,
+  recordAgentSeen,
+  renderPostagePayload,
+  renderReceiptPayload,
+} from "@/lib/print"
 import { sendPrintAlertEmail } from "@/lib/email"
 
 /**
@@ -99,6 +105,11 @@ function readyKinds(request: Request): string[] {
   return [...kinds]
 }
 
+const DRAWN_ON_CLAIM: Record<string, { name: string; draw: (orderId: string) => Promise<string> }> = {
+  order_receipt: { name: "receipt", draw: renderReceiptPayload },
+  postage_label: { name: "postage label", draw: renderPostagePayload },
+}
+
 type ClaimedJob = { id: string; kind: string; order_id: string | null; payload: string }
 
 /** Claims up to MAX_BATCH jobs for the printers this agent says are up. */
@@ -129,20 +140,23 @@ export async function GET(request: Request) {
 
   const jobs: Array<{ id: string; kind: string; payload: string }> = []
   for (const job of (data ?? []) as ClaimedJob[]) {
-    if (job.kind !== "order_receipt") {
+    // Receipts and postage labels are stored without a payload and drawn
+    // now; everything else is ready-made ZPL.
+    const render = DRAWN_ON_CLAIM[job.kind]
+    if (!render) {
       jobs.push({ id: job.id, kind: job.kind, payload: job.payload })
       continue
     }
 
     try {
-      if (!job.order_id) throw new Error("receipt job has no order")
-      jobs.push({ id: job.id, kind: job.kind, payload: await renderReceiptPayload(job.order_id) })
+      if (!job.order_id) throw new Error(`${job.kind} job has no order`)
+      jobs.push({ id: job.id, kind: job.kind, payload: await render.draw(job.order_id) })
     } catch (e) {
-      // Never hand out an empty receipt. Same handling as a failed print:
+      // Never hand out an empty job. Same handling as a failed print:
       // retired once out of attempts, otherwise back in the queue, with the
       // reason showing in admin either way.
-      console.error(`[print/jobs] receipt ${job.id} could not be drawn:`, e)
-      const last_error = "receipt could not be drawn"
+      console.error(`[print/jobs] ${job.kind} ${job.id} could not be drawn:`, e)
+      const last_error = `${render.name} could not be drawn`
       await supabase
         .from("print_jobs")
         .update({ status: "failed", last_error })
