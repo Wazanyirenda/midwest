@@ -313,10 +313,15 @@ async function receiptAttachments(order: ReceiptEmailOrder): Promise<Attachment[
  * The 4x6 shipping label, for the store's copy only: it is for the outside of
  * the box and means nothing to the customer. Same never-stored rule as the
  * receipt. Empty when it fails to draw, so the receipt still goes.
+ *
+ * Left out while postage labels are bought through EasyPost: the carrier's
+ * label goes on the box then, and this one would only be a second label to
+ * mix up with it.
  */
 async function labelAttachment(order: ReceiptEmailOrder): Promise<Attachment[]> {
   try {
-    const { returnAddress } = await getSiteSettings()
+    const { returnAddress, postageLabelsEnabled } = await getSiteSettings()
+    if (postageLabelsEnabled) return []
     const pdf = await buildShippingLabelPdf(toReceiptOrder(order), returnAddressLines(returnAddress))
     return [{ filename: `label-4x6-${order.order_code}.pdf`, content: pdf, contentType: "application/pdf" }]
   } catch (e) {

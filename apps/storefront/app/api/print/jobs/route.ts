@@ -150,7 +150,11 @@ export async function GET(request: Request) {
 
     try {
       if (!job.order_id) throw new Error(`${job.kind} job has no order`)
-      jobs.push({ id: job.id, kind: job.kind, payload: await render.draw(job.order_id) })
+      const payload = await render.draw(job.order_id)
+      // A postage label is plain ZPL once drawn, so the station is told it is
+      // an ordinary label: stations built before postage labels existed refuse
+      // any kind they don't know, and would never print it.
+      jobs.push({ id: job.id, kind: job.kind === "postage_label" ? "order_label" : job.kind, payload })
     } catch (e) {
       // Never hand out an empty job. Same handling as a failed print:
       // retired once out of attempts, otherwise back in the queue, with the

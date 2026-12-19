@@ -42,6 +42,7 @@ Every request sends the header:  Authorization: Bearer <PRINT_AGENT_TOKEN>
    - Without ?ready=, the store hands out label jobs only (that's all older print agents understand), so always
      send it. Receipt jobs only exist once I switch on receipt printing in the store's settings.
    - kind "order_label" or "test", OR no kind field at all: payload is ZPL text, sent as-is to the Zebra.
+     (Postage labels bought through EasyPost also arrive as "order_label": the site draws them as ZPL first.)
    - kind "order_receipt": payload is a base64-encoded A4 PDF for the Epson.
    - Any other kind: don't print it; report it as failed with "unknown job kind <kind>".
    - printerHost: if not empty, it overrides the Zebra's address from the settings file (so I can fix the
