@@ -5,13 +5,13 @@ import { z } from "zod"
 import { supabaseAdmin as supabase } from "@/lib/supabase/admin"
 import { requireAdmin, requireStaff } from "@/lib/admin"
 import { getSiteSettings } from "@/lib/settings"
-import { sendOrderStatusEmail } from "@/lib/email"
+import { sendOrderStatusEmail, sendPostageLabelCopy } from "@/lib/email"
 import { cancelPostagePrints, queuePostageLabel } from "@/lib/print"
+import { postageLabelPdf } from "@/lib/postage-pdf"
 import {
   buyLabel,
   easypostConfigured,
   EasyPostError,
-  labelPdfUrl,
   missingShipFrom,
   missingShipTo,
   quoteLabel,
@@ -285,6 +285,23 @@ export async function buyPostageLabel(orderId: string, rateId: string): Promise<
   // reported alongside the tracking number, and the label can be reprinted.
   const printed = await queuePostageLabel(order.id, { auto: true })
 
+  // The carrier's label, emailed to the store too as an exact 4x6 PDF, so it
+  // can be printed from anywhere. Best effort: the label is bought either
+  // way, and "Postage label" on the order opens the same file.
+  await postageLabelPdf(shipmentId)
+    .then((labelPdf) =>
+      sendPostageLabelCopy({
+        id: order.id,
+        order_code: order.order_code,
+        service: `${rate.provider} ${rate.service}`,
+        tracking_number: bought.trackingNumber,
+        labelPdf,
+      })
+    )
+    .catch((e) =>
+      console.error(`[postage] emailing the label for ${order.order_code} failed:`, e instanceof Error ? e.message : e)
+    )
+
   revalidatePath("/admin/orders")
   revalidatePath("/admin/printing")
   revalidatePath("/admin")
@@ -293,25 +310,6 @@ export async function buyPostageLabel(orderId: string, rateId: string): Promise<
     trackingNumber: bought.trackingNumber,
     printQueued: !printed.error && !printed.skipped,
     printError: printed.error,
-  }
-}
-
-export type LabelLinkResult = { error?: string; url?: string }
-
-/** A link to the order's label as a 4x6 PDF, for printing from a browser. */
-export async function postageLabelLink(orderId: string): Promise<LabelLinkResult> {
-  await requireStaff()
-  if (!orderIdSchema.safeParse(orderId).success) return { error: "Unknown order." }
-
-  const order = await loadOrder(orderId)
-  if (!order?.easypost_label_id || !order.easypost_shipment_id) {
-    return { error: "This order has no postage label." }
-  }
-  try {
-    const url = await labelPdfUrl(order.easypost_shipment_id)
-    return url ? { url } : { error: "EasyPost has no label file for this order." }
-  } catch (e) {
-    return { error: failure("label link", e) }
   }
 }
 

@@ -7,7 +7,6 @@ import { ReprintButton } from "@/components/admin/reprint-button"
 import {
   buyPostageLabel,
   quotePostageLabel,
-  postageLabelLink,
   voidPostageLabel,
 } from "@/app/actions/admin-postage"
 import type { LabelRate, Parcel } from "@/lib/easypost"
@@ -192,28 +191,7 @@ export function PostageLabelActions({
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
-  const [opening, startOpen] = useTransition()
   const [voiding, startVoid] = useTransition()
-
-  function onOpen() {
-    setError(null)
-    // Opened before the request, so the browser doesn't treat it as a popup.
-    const tab = window.open("", "_blank")
-    startOpen(async () => {
-      const r = await postageLabelLink(orderId)
-      if (!r.url) {
-        tab?.close()
-        setError(r.error ?? "Could not open the label.")
-        return
-      }
-      if (tab) {
-        tab.opener = null
-        tab.location.href = r.url
-      } else {
-        window.location.href = r.url
-      }
-    })
-  }
 
   function onVoid() {
     if (!window.confirm("Void this label and get the postage back? The order goes back to paid so a new label can be bought. The customer has already been emailed this tracking number.")) {
@@ -240,14 +218,15 @@ export function PostageLabelActions({
             {costCents != null && ` · ${formatPrice(costCents)}`}
           </span>
         )}
-        <button
-          onClick={onOpen}
-          disabled={opening}
-          className="inline-flex items-center gap-1 rounded-lg border border-sand-300 px-2.5 py-1 font-medium text-sand-700 hover:bg-sand-50 disabled:opacity-50"
+        <a
+          href={`/admin/orders/${orderId}/postage-label`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 rounded-lg border border-sand-300 px-2.5 py-1 font-medium text-sand-700 hover:bg-sand-50"
         >
           <Printer size={12} strokeWidth={2} />
-          {opening ? "Opening…" : "Postage label"}
-        </button>
+          Postage label (4×6 PDF)
+        </a>
         {canPrint && <ReprintButton orderId={orderId} kind="postage" />}
         {canVoid && (
           <button

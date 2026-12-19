@@ -5,7 +5,7 @@ import { sendZplToPrinter, zebraCloudConfigured } from "@/lib/zebra-cloud"
 import { sendPrintAlertEmail } from "@/lib/email"
 import { code128B } from "@/lib/code128"
 import { LABEL_LOGO_GFA, LABEL_LOGO_HEIGHT_DOTS } from "@/lib/label-logo-zpl"
-import { easypostConfigured, labelImageUrl } from "@/lib/easypost"
+import { downloadLabel, easypostConfigured, labelImageUrl } from "@/lib/easypost"
 import { postageImageToZpl } from "@/lib/postage-zpl"
 import {
   buildReceiptPdf,
@@ -212,10 +212,6 @@ export async function renderReceiptPayload(orderId: string): Promise<string> {
   return pdf.toString("base64")
 }
 
-// EasyPost's label images are a few tens of KB.
-const POSTAGE_FETCH_TIMEOUT_MS = 20_000
-const MAX_POSTAGE_IMAGE_BYTES = 5 * 1024 * 1024
-
 /**
  * The postage label for an order, as ZPL for the Zebra. Fetched from EasyPost
  * each time, so the label is never stored here.
@@ -239,18 +235,7 @@ export async function renderPostagePayload(orderId: string): Promise<string> {
   const url = await labelImageUrl(shipmentId)
   if (!url) throw new Error("EasyPost returned no label link")
 
-  const response = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(POSTAGE_FETCH_TIMEOUT_MS),
-  })
-  // The link may redirect to a file store; it must still end up on https.
-  if (!response.url.startsWith("https://")) throw new Error("label link left https")
-  if (!response.ok) throw new Error(`label download failed (${response.status})`)
-  const declared = Number(response.headers.get("content-length") ?? 0)
-  if (declared > MAX_POSTAGE_IMAGE_BYTES) throw new Error("label file too large")
-  const image = new Uint8Array(await response.arrayBuffer())
-  if (image.byteLength > MAX_POSTAGE_IMAGE_BYTES) throw new Error("label file too large")
-
+  const image = await downloadLabel(url)
   return postageImageToZpl(image)
 }
 

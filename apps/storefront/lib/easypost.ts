@@ -311,12 +311,27 @@ export async function labelImageUrl(shipmentId: string): Promise<string | null> 
   return httpsOrNull(str(obj(shipment.postage_label).label_url))
 }
 
-/** The same label as a PDF, which a browser prints at the right size. */
-export async function labelPdfUrl(shipmentId: string): Promise<string | null> {
-  const shipment = obj(
-    await easypost(`/shipments/${encodeURIComponent(shipmentId)}/label`, { query: { file_format: "PDF" } })
-  )
-  return httpsOrNull(str(obj(shipment.postage_label).label_pdf_url))
+// Label files are a few tens of KB.
+const LABEL_FETCH_TIMEOUT_MS = 20_000
+const MAX_LABEL_BYTES = 5 * 1024 * 1024
+
+/**
+ * Downloads a label file from one of the links above. Kept in memory only:
+ * it carries the customer's address, so it is never written anywhere.
+ */
+export async function downloadLabel(url: string): Promise<Uint8Array> {
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(LABEL_FETCH_TIMEOUT_MS),
+  })
+  // The link may redirect to a file store; it must still end up on https.
+  if (!response.url.startsWith("https://")) throw new Error("label link left https")
+  if (!response.ok) throw new Error(`label download failed (${response.status})`)
+  const declared = Number(response.headers.get("content-length") ?? 0)
+  if (declared > MAX_LABEL_BYTES) throw new Error("label file too large")
+  const file = new Uint8Array(await response.arrayBuffer())
+  if (file.byteLength === 0 || file.byteLength > MAX_LABEL_BYTES) throw new Error("label file empty or too large")
+  return file
 }
 
 export type RefundStatus = "submitted" | "refunded" | "rejected"

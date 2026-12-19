@@ -609,10 +609,12 @@ export async function sendPaymentSubmittedAlert(
 
 /** Staff: a copy of the paid receipt, for the store's records. */
 export async function sendPaidReceiptCopy(order: ManualEmailOrder): Promise<void> {
+  const { postageLabelsEnabled } = await getSiteSettings()
+  const intro = postageLabelsEnabled
+    ? `Order <strong>${escapeHtml(order.order_code)}</strong> was approved as paid. Attached is the A4 receipt (the customer has been sent the same one); it goes in the box. Buy the postage label from the Orders page: it prints on the Zebra and is emailed here as soon as it is bought.`
+    : `Order <strong>${escapeHtml(order.order_code)}</strong> was approved as paid. Attached are the A4 receipt (the customer has been sent the same one) and the 4x6 shipping label. If the print station is running they have already printed; otherwise print them here: the receipt goes in the box, the label on it. Postage is bought separately.`
   const body = `
-    ${paragraph(
-      `Order <strong>${escapeHtml(order.order_code)}</strong> was approved as paid. Attached are the A4 receipt (the customer has been sent the same one) and the 4x6 shipping label. If the print station is running they have already printed; otherwise print them here: the receipt goes in the box, the label on it. Postage is bought separately.`
-    )}
+    ${paragraph(intro)}
     ${customerBlockHtml(order)}
     ${orderTableHtml(order)}
     ${buttonHtml(adminOrderLink(order), "Open the order")}`
@@ -627,6 +629,37 @@ export async function sendPaidReceiptCopy(order: ManualEmailOrder): Promise<void
       attachments: [...((await receiptAttachments(order)) ?? []), ...(await labelAttachment(order))],
     }
   )
+}
+
+/**
+ * Staff: the carrier's postage label, the moment it is bought — the label
+ * that goes on the box. Sent to the order-notification addresses only, never
+ * the customer: it carries both addresses and the postage itself.
+ */
+export async function sendPostageLabelCopy(order: {
+  id: string
+  order_code: string
+  service: string
+  tracking_number: string
+  labelPdf: Uint8Array
+}): Promise<void> {
+  const body = `
+    ${paragraph(
+      `The postage label for order <strong>${escapeHtml(order.order_code)}</strong> is attached: ${escapeHtml(order.service)}, tracking <strong>${escapeHtml(order.tracking_number)}</strong>. If the print station is running it has already printed on the Zebra; otherwise print this one at 4×6, actual size, and stick it on the box.`
+    )}
+    ${buttonHtml(adminOrderLink(order), "Open the order")}`
+
+  await sendToStaff(`Postage label: order ${order.order_code}`, `Postage label for ${order.order_code}`, body, {
+    template: "staff_postage_label",
+    entityId: order.id,
+    attachments: [
+      {
+        filename: `postage-label-${order.order_code}.pdf`,
+        content: Buffer.from(order.labelPdf),
+        contentType: "application/pdf",
+      },
+    ],
+  })
 }
 
 /** Customer: an unpaid order was canceled, or a payment couldn't be verified. */
