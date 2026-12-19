@@ -136,9 +136,14 @@ function offeredRates(raw: unknown): LabelRate[] {
   return rates.sort((x, y) => x.amountCents - y.amountCents)
 }
 
-/** Carrier notes from rating ("no rates for this ZIP"), safe to show staff. */
+/**
+ * Carrier notes from rating ("no rates for this ZIP"), safe to show staff.
+ * Only from carriers we offer: EasyPost also rates every carrier on the
+ * account (Canada Post, export services), and their refusals are just noise.
+ */
 function rateMessages(raw: unknown): string[] {
   return (Array.isArray(raw) ? raw : [])
+    .filter((m) => carrierOf(str(obj(m).carrier)) !== null)
     .map((m) => {
       const o = obj(m)
       const carrier = str(o.carrier)
