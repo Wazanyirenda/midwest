@@ -21,13 +21,15 @@ export type PrintJobRow = {
   last_error: string | null
   created_at: string
   printed_at: string | null
+  /** Set when a failed job is archived from the Printing page. */
+  archived_at: string | null
 }
 
 export const PRINT_STATUSES = ["queued", "claimed", "printed", "failed"] as const
 export type PrintJobStatus = (typeof PRINT_STATUSES)[number]
 
 /** Tabs on the Printing page. `all` is the default view. */
-export const PRINT_FILTERS = ["all", "printed", "pending", "failed"] as const
+export const PRINT_FILTERS = ["all", "printed", "pending", "failed", "archived"] as const
 export type PrintFilter = (typeof PRINT_FILTERS)[number]
 
 export function isPrintFilter(value: string | undefined): value is PrintFilter {
@@ -43,7 +45,7 @@ export type PrintSummary = {
 }
 
 const JOB_FIELDS =
-  "id,order_id,kind,status,attempts,last_error,created_at,printed_at," +
+  "id,order_id,kind,status,attempts,last_error,created_at,printed_at,archived_at," +
   "order:orders(order_code)"
 
 type JoinedRow = Omit<PrintJobRow, "order_code"> & {
@@ -71,10 +73,12 @@ export async function getPrintSummary(): Promise<PrintSummary> {
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
       .in("status", ["queued", "claimed"]),
+    // Archived failures have been looked at; they no longer need a look.
     supabase
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
-      .eq("status", "failed"),
+      .eq("status", "failed")
+      .is("archived_at", null),
     supabase.from("print_jobs").select("id", { count: "exact", head: true }),
     supabase
       .from("print_jobs")
@@ -104,6 +108,9 @@ export async function getPrintJobs(
     .select(JOB_FIELDS)
     .order("created_at", { ascending: false })
     .limit(limit)
+
+  // Archived jobs show only on their own tab.
+  query = filter === "archived" ? query.not("archived_at", "is", null) : query.is("archived_at", null)
 
   if (filter === "printed") query = query.eq("status", "printed")
   // 'claimed' is a job already handed to the printer but not yet confirmed —

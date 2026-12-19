@@ -12,6 +12,8 @@ import {
 import { StatTile } from "@/components/admin/stat-tile"
 import { PrintStatusBadge } from "@/components/admin/print-status-badge"
 import { ReprintButton } from "@/components/admin/reprint-button"
+import { ArchiveFailedButton, PrintJobActions } from "@/components/admin/print-job-actions"
+import { isAdmin } from "@/lib/admin"
 
 export const dynamic = "force-dynamic"
 
@@ -20,6 +22,7 @@ const TAB_LABELS: Record<PrintFilter, string> = {
   printed: "Printed",
   pending: "On its way",
   failed: "Failed",
+  archived: "Archived",
 }
 
 function when(iso: string | null): string {
@@ -45,7 +48,7 @@ const REPRINT_KIND: Record<string, "label" | "receipt" | "postage"> = {
   postage_label: "postage",
 }
 
-function Row({ job }: { job: PrintJobRow }) {
+function Row({ job, canDelete }: { job: PrintJobRow; canDelete: boolean }) {
   return (
     <tr className="hover:bg-sand-50">
       <td className="px-4 py-2.5 font-mono text-xs text-sand-700">
@@ -69,9 +72,14 @@ function Row({ job }: { job: PrintJobRow }) {
         )}
       </td>
       <td className="px-4 py-2.5 text-right">
-        {job.order_id && (
-          <ReprintButton orderId={job.order_id} kind={REPRINT_KIND[job.kind] ?? "label"} />
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {job.order_id && !job.archived_at && (
+            <ReprintButton orderId={job.order_id} kind={REPRINT_KIND[job.kind] ?? "label"} />
+          )}
+          {(job.status === "failed" || job.archived_at) && (
+            <PrintJobActions jobId={job.id} archived={Boolean(job.archived_at)} canDelete={canDelete && job.status === "failed"} />
+          )}
+        </div>
       </td>
     </tr>
   )
@@ -86,10 +94,11 @@ export default async function AdminPrintingPage({
   // Anything else in the URL falls back to 'all' rather than reaching a query.
   const filter: PrintFilter = isPrintFilter(status) ? status : "all"
 
-  const [summary, jobs, settings] = await Promise.all([
+  const [summary, jobs, settings, admin] = await Promise.all([
     getPrintSummary(),
     getPrintJobs(filter),
     getSiteSettings(),
+    isAdmin(),
   ])
 
   return (
@@ -118,7 +127,10 @@ export default async function AdminPrintingPage({
             <strong>{summary.failed}</strong> print job
             {summary.failed === 1 ? "" : "s"} gave up after repeated attempts.
             Check the printer, then press Print label or Print receipt on the
-            affected orders.
+            affected orders. Archive the ones that no longer need printing.
+          </span>
+          <span className="ml-auto shrink-0">
+            <ArchiveFailedButton />
           </span>
         </p>
       )}
@@ -160,7 +172,9 @@ export default async function AdminPrintingPage({
           <p className="px-4 py-10 text-center text-sm text-sand-600">
             {filter === "all"
               ? "Nothing printed yet. A label and a receipt are queued for every paid order once automatic printing is switched on in Settings."
-              : "Nothing here."}
+              : filter === "archived"
+                ? "Nothing archived. Failed jobs you archive land here, and can be restored."
+                : "Nothing here."}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -178,7 +192,7 @@ export default async function AdminPrintingPage({
               </thead>
               <tbody className="divide-y divide-sand-100">
                 {jobs.map((job) => (
-                  <Row key={job.id} job={job} />
+                  <Row key={job.id} job={job} canDelete={admin} />
                 ))}
               </tbody>
             </table>
