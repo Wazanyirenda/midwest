@@ -160,7 +160,7 @@ export type BuyResult = {
 /**
  * Buys the label for one of the order's quoted rates, saves the tracking
  * number, marks the order shipped and emails the customer — the same end
- * state as the Pirate Ship import. Admin only: this spends money.
+ * state as saving tracking by hand. Admin only: this spends money.
  */
 export async function buyPostageLabel(orderId: string, rateId: string): Promise<BuyResult> {
   await requireAdmin()

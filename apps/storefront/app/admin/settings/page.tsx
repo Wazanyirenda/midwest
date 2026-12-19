@@ -339,7 +339,7 @@ export default async function AdminSettingsPage() {
         title="Postage labels (EasyPost)"
         description={
           easypostConfigured()
-            ? "Buy USPS and UPS labels from the Orders page instead of exporting to Pirate Ship. Buying a label saves its tracking number, marks the order shipped and emails the customer, and EasyPost tells us when it is delivered. Labels are 4×6. The Pirate Ship export still works alongside it."
+            ? "Buy USPS and UPS labels from the Orders page. Buying a label saves its tracking number, marks the order shipped and emails the customer, and EasyPost tells us when it is delivered. Labels are 4×6. Tracking from anywhere else can still be typed in on each order."
             : "EasyPost isn't connected yet: EASYPOST_API_KEY has to be added to the site's environment first. Until then nothing here takes effect."
         }
       >
